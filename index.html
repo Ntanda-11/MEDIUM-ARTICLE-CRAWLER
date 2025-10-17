@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Medium Public Account Crawler</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>📔 Medium Public Account Crawler📖</h1>
+            <p>Extract articles from publicly available Medium accounts and publications</p>
+            
+            <div class="demo-accounts">
+                <h3>🥧 Try These Public Accounts:🎯</h3>
+                <div class="account-list">
+                    <div class="account-item">freeCodeCamp Publication</div>
+                    <div class="account-item">The Startup Publication</div>
+                    <div class="account-item">Towards Data Science</div>
+                    <div class="account-item">UX Collective</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="crawler-section">
+            <h2 class="section-title"> Crawl Medium Articles</h2>
+            <form id="crawlerForm">
+                <div class="form-grid">
+                    <div class="form-group">
+                        <label for="crawlType">Crawl Type:</label>
+                        <select id="crawlType" name="crawlType">
+                            <option value="single">Single Article URL</option>
+                            <option value="publication">Publication Latest</option>
+                            <option value="author">Author Profile</option>
+                        </select>
+                    </div>
+                    <div class="form-group" id="urlGroup">
+                        <label for="mediumUrl">Medium URL:</label>
+                        <input type="url" id="mediumUrl" name="url" 
+                               placeholder="https://medium.com/freecodecamp/article-title" 
+                               required>
+                    </div>
+                    <div class="form-group hidden" id="publicationGroup">
+                        <label for="publication">Publication:</label>
+                        <select id="publication" name="publication">
+                            <option value="freecodecamp">freeCodeCamp</option>
+                            <option value="the-startup">The Startup</option>
+                            <option value="towards-data-science">Towards Data Science</option>
+                        </select>
+                    </div>
+                    <button type="submit" class="btn" id="crawlBtn">Start Crawling</button>
+                </div>
+            </form>
+        </div>
+
+        <div class="results-section">
+            <div id="stats" class="stats hidden">
+                <div class="stat-card">
+                    <span class="stat-number" id="totalArticles">0</span>
+                    <span class="stat-label">Articles Found</span>
+                </div>
+                <div class="stat-card">
+                    <span class="stat-number" id="newArticles">0</span>
+                    <span class="stat-label">New Articles</span>
+                </div>
+                <div class="stat-card">
+                    <span class="stat-number" id="avgReadTime">0</span>
+                    <span class="stat-label">Avg Read Time</span>
+                </div>
+            </div>
+            
+            <div id="results"></div>
+        </div>
+    </div>
+
+    <script>
+        // Form type toggle
+        document.getElementById('crawlType').addEventListener('change', function(e) {
+            const type = e.target.value;
+            const urlGroup = document.getElementById('urlGroup');
+            const publicationGroup = document.getElementById('publicationGroup');
+            const crawlBtn = document.getElementById('crawlBtn');
+
+            // Hide all groups first
+            urlGroup.classList.add('hidden');
+            publicationGroup.classList.add('hidden');
+
+            // Show relevant group
+            if (type === 'single') {
+                urlGroup.classList.remove('hidden');
+                crawlBtn.textContent = 'Extract Article';
+            } else if (type === 'publication') {
+                publicationGroup.classList.remove('hidden');
+                crawlBtn.textContent = 'Crawl Publication';
+            } else if (type === 'author') {
+                urlGroup.classList.remove('hidden');
+                crawlBtn.textContent = 'Crawl Author';
+            }
+        });
+
+        // Form submission
+        document.getElementById('crawlerForm').addEventListener('submit', function(e) {
+            e.preventDefault();
+            
+            const crawlType = document.getElementById('crawlType').value;
+            const url = document.getElementById('mediumUrl').value;
+            const publication = document.getElementById('publication').value;
+            const button = document.getElementById('crawlBtn');
+            const results = document.getElementById('results');
+            const stats = document.getElementById('stats');
+            
+            button.disabled = true;
+            button.textContent = 'Crawling...';
+            results.innerHTML = `
+                <div class="loading">
+                    <div class="loading-spinner"></div>
+                    <p>Extracting content from Medium...</p>
+                </div>
+            `;
+            
+            const formData = new FormData();
+            formData.append('crawlType', crawlType);
+            formData.append('url', url);
+            formData.append('publication', publication);
+            
+            fetch('crawler.php', {
+                method: 'POST',
+                body: formData
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    stats.classList.remove('hidden');
+                    document.getElementById('totalArticles').textContent = data.stats.total_articles;
+                    document.getElementById('newArticles').textContent = data.stats.new_articles;
+                    document.getElementById('avgReadTime').textContent = data.stats.avg_read_time;
+                    
+                    let articlesHtml = '';
+                    if (data.articles && data.articles.length > 0) {
+                        data.articles.forEach(article => {
+                            articlesHtml += `
+                                <div class="article-card fade-in">
+                                    <div class="article-header">
+                                        <h3 class="article-title">${article.title}</h3>
+                                    </div>
+                                    <div class="article-meta">
+                                        <span class="meta-item">AUTHOR: ${article.author}</span>
+                                        <span class="meta-item">DATE: ${article.publication_date}</span>
+                                        <span class="meta-item">DURATION: ${article.read_time}</span>
+                                        <span class="meta-item">👏 ${article.claps}</span>
+                                    </div>
+                                    <div class="article-content">
+                                        ${article.excerpt}
+                                    </div>
+                                    ${article.tags ? `
+                                    <div class="article-tags">
+                                        ${article.tags.split(',').map(tag => `<span class="tag">${tag.trim()}</span>`).join('')}
+                                    </div>
+                                    ` : ''}
+                                    <div class="actions">
+                                        <a href="${article.url}" target="_blank" class="btn btn-secondary">Read Original</a>
+                                        <a href="articles.php" class="btn btn-outline">View All Articles</a>
+                                    </div>
+                                </div>
+                            `;
+                        });
+                    }
+                    
+                    results.innerHTML = `
+                        <div class="alert alert-success">
+                            <strong>Success!</strong> ${data.message}
+                        </div>
+                        <div class="article-grid">
+                            ${articlesHtml}
+                        </div>
+                    `;
+                } else {
+                    results.innerHTML = `
+                        <div class="alert alert-error">
+                            <strong>Error:</strong> ${data.error}
+                        </div>
+                    `;
+                }
+            })
+            .catch(error => {
+                results.innerHTML = `
+                    <div class="alert alert-error">
+                        <strong>Network Error:</strong> ${error.message}
+                    </div>
+                `;
+            })
+            .finally(() => {
+                button.disabled = false;
+                const crawlType = document.getElementById('crawlType').value;
+                button.textContent = crawlType === 'single' ? 'Extract Article' : 
+                                   crawlType === 'publication' ? 'Crawl Publication' : 'Crawl Author';
+            });
+        });
+
+        // Set default URL for demo
+        document.getElementById('mediumUrl').value = 'https://medium.com/freecodecamp/how-to-learn-programming-19612cac2edd';
+    </script>
+</body>
+</html>
